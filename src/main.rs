@@ -1,50 +1,25 @@
-struct DnsHeader {
-    id: u16,
-    flags: u16,
-    num_questions: u16,
-    num_answers: u16,
-    num_authorities: u16,
-    num_additionals: u16,
-}
+use toy_dns::{DnsHeader, IntoBytes};
 
-struct DnsQuestion<'a> {
-    name: &'a [u8],
-    type_: u16,
-    class: u16,
-}
+/// Encodes `name` into DNS wire format.
+/// 
+/// The DNS wire format is just the sequence of the DNS name parts ("www", 
+/// "google", "com") as bytes where each part is prefixed with its length.
+/// 
+/// For instance, "google.com" encodes into b"\x06google\x03com\x00", i.e.,  
+/// [0x06, 0x67, 0x6F, 0x6F, 0x67, 0x6C, 0x65, 0x03, 0x63, 0x6F, 0x6D, 0x00]
+fn encode_dns_name(name: &str) -> Vec<u8> {
+    assert!(name.is_ascii());
 
-trait IntoBytes {
-    /// Returns the big-endian byte representation of the implementor.
-    fn into_be_bytes(&self) -> Vec<u8>;
-}
-
-impl IntoBytes for DnsHeader {
-    fn into_be_bytes(&self) -> Vec<u8> {
-        let fields = vec![
-            self.id,
-            self.flags,
-            self.num_questions,
-            self.num_answers,
-            self.num_authorities,
-            self.num_additionals,
-        ];
-        let mut buf = Vec::new();
-        for f in fields {
-            // For network packets, integers are always encoded in big-endian
-            buf.extend_from_slice(&f.to_be_bytes());
-        }
-        buf
+    let mut buf = Vec::with_capacity(name.len() + 1 + 1);
+    
+    for part in name.split('.') {
+        assert!(part.len() <= 63, "DNS label too long");
+        buf.push(part.len() as u8);
+        buf.extend_from_slice(part.as_bytes());
     }
-}
+    buf.push(0x00);
 
-impl<'a> IntoBytes for DnsQuestion<'a> {
-    fn into_be_bytes(&self) -> Vec<u8> {
-        let mut buf = Vec::new();
-        buf.extend_from_slice(self.name);
-        buf.extend_from_slice(&self.type_.to_be_bytes());
-        buf.extend_from_slice(&self.class.to_be_bytes());
-        buf
-    }
+    buf
 }
 
 fn main() {
@@ -58,4 +33,8 @@ fn main() {
     };
     let bytes = header.into_be_bytes();
     println!("{bytes:X?}");
+    println!("{:02X?}", encode_dns_name("google.com"));
+    println!("{:02X?}", b"\x06google\x03com\x00");
+    let n: u16 = 1u16 << 8u16;
+    println!("{:?}", n.to_be_bytes())
 }
