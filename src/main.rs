@@ -1,7 +1,10 @@
+use std::io::Cursor;
 use std::net::UdpSocket;
 
+use bytes::Bytes;
+use toy_dns::parser::FromBytesCursor;
 use toy_dns::query::build_query;
-use toy_dns::types::RecordType;
+use toy_dns::types::{DnsHeader, DnsQuestion, DnsRecord, RecordType};
 
 fn main() {
     let query = build_query("example.com", RecordType::A);
@@ -14,5 +17,18 @@ fn main() {
     let (size, _src) = socket
         .recv_from(&mut buf)
         .expect("failed to recieve response");
-    let response = &buf[..size];
+
+    let response = Bytes::copy_from_slice(&buf[..size]);
+    let mut response_cursor = Cursor::new(response);
+
+    let header = DnsHeader::from_bytes_cursor(&mut response_cursor);
+    println!("{:?}", header);
+
+    let question = DnsQuestion::from_bytes_cursor(&mut response_cursor);
+    println!("{:?}", question);
+
+    let record = DnsRecord::from_bytes_cursor(&mut response_cursor);
+    println!("{:?}", record);
+    // println!("{:?}", String::from_utf8_lossy(record.data.as_slice()));
+    println!("{:?}", record.name);
 }

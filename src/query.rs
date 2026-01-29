@@ -24,11 +24,11 @@ impl ToBytes for DnsHeader {
     }
 }
 
-impl<'a> ToBytes for DnsQuestion<'a> {
+impl ToBytes for DnsQuestion {
     fn to_be_bytes(&self) -> Vec<u8> {
         let mut buf = Vec::new();
-        buf.extend_from_slice(self.name);
-        buf.extend_from_slice(&self.type_.to_be_bytes());
+        buf.extend_from_slice(self.name.as_slice());
+        buf.extend_from_slice(&self.r#type.to_be_bytes());
         buf.extend_from_slice(&self.class.to_be_bytes());
         buf
     }
@@ -47,6 +47,7 @@ pub fn encode_dns_name(domain_name: &str) -> Vec<u8> {
     let mut buf = Vec::with_capacity(domain_name.len() + 1 + 1);
 
     for part in domain_name.split('.') {
+        // The length of each part can only be 63 or less
         assert!(part.len() <= 63, "DNS label too long");
         buf.push(part.len() as u8);
         buf.extend_from_slice(part.as_bytes());
@@ -80,8 +81,8 @@ pub fn build_query(domain_name: &str, record_type: RecordType) -> Vec<u8> {
 
     let name = encode_dns_name(domain_name);
     let question = DnsQuestion {
-        name: name.as_slice(),
-        type_: record_type as u16,
+        name: name,
+        r#type: record_type as u16,
         class: RecordClass::IN as u16,
     };
 
@@ -90,7 +91,7 @@ pub fn build_query(domain_name: &str, record_type: RecordType) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    use crate::query::{ToBytes, encode_dns_name};
+    use crate::query::{encode_dns_name, ToBytes};
     use crate::types::{DnsHeader, DnsQuestion, RecordClass, RecordType};
 
     #[test]
@@ -123,8 +124,8 @@ mod tests {
     #[test]
     fn dns_question_into_be_bytes_works() {
         let question = DnsQuestion {
-            name: b"\x06google\x03com\x00",
-            type_: RecordType::A as u16,
+            name: b"\x06google\x03com\x00".to_vec(),
+            r#type: RecordType::A as u16,
             class: RecordClass::IN as u16,
         };
         assert_eq!(
