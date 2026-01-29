@@ -1,4 +1,38 @@
-use crate::{RecordClass, DnsHeader, DnsQuestion, IntoBytes, RecordType};
+use crate::types::{DnsHeader, DnsQuestion, RecordClass, RecordType};
+
+pub trait ToBytes {
+    /// Returns the big-endian byte representation of the implementor.
+    fn to_be_bytes(&self) -> Vec<u8>;
+}
+
+impl ToBytes for DnsHeader {
+    fn to_be_bytes(&self) -> Vec<u8> {
+        let fields = vec![
+            self.id,
+            self.flags,
+            self.num_questions,
+            self.num_answers,
+            self.num_authorities,
+            self.num_additionals,
+        ];
+        let mut buf = Vec::new();
+        for f in fields {
+            // For network packets, integers are always encoded in big-endian
+            buf.extend_from_slice(&f.to_be_bytes());
+        }
+        buf
+    }
+}
+
+impl<'a> ToBytes for DnsQuestion<'a> {
+    fn to_be_bytes(&self) -> Vec<u8> {
+        let mut buf = Vec::new();
+        buf.extend_from_slice(self.name);
+        buf.extend_from_slice(&self.type_.to_be_bytes());
+        buf.extend_from_slice(&self.class.to_be_bytes());
+        buf
+    }
+}
 
 /// Encodes `domain_name` into DNS wire format.
 ///
@@ -51,12 +85,13 @@ pub fn build_query(domain_name: &str, record_type: RecordType) -> Vec<u8> {
         class: RecordClass::IN as u16,
     };
 
-    [header.into_be_bytes(), question.into_be_bytes()].concat()
+    [header.to_be_bytes(), question.to_be_bytes()].concat()
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::query::encode_dns_name;
+    use crate::query::{ToBytes, encode_dns_name};
+    use crate::types::{DnsHeader, DnsQuestion, RecordClass, RecordType};
 
     #[test]
     fn dns_name_encoding_works() {
@@ -67,5 +102,34 @@ mod tests {
         assert_eq!(encode_dns_name("example.com"), b"\x07example\x03com\x00");
         assert_eq!(encode_dns_name("google.com"), b"\x06google\x03com\x00");
         assert_eq!(encode_dns_name("amazon.in"), b"\x06amazon\x02in\x00");
+    }
+
+    #[test]
+    fn dns_header_into_be_bytes_works() {
+        let header = DnsHeader {
+            id: 0x1314,
+            flags: 0,
+            num_questions: 1,
+            num_answers: 0,
+            num_authorities: 0,
+            num_additionals: 0,
+        };
+        assert_eq!(
+            header.to_be_bytes(),
+            b"\x13\x14\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00"
+        );
+    }
+
+    #[test]
+    fn dns_question_into_be_bytes_works() {
+        let question = DnsQuestion {
+            name: b"\x06google\x03com\x00",
+            type_: RecordType::A as u16,
+            class: RecordClass::IN as u16,
+        };
+        assert_eq!(
+            question.to_be_bytes(),
+            b"\x06google\x03com\x00\x00\x01\x00\x01"
+        );
     }
 }

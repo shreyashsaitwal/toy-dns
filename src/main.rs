@@ -1,22 +1,18 @@
-use toy_dns::query::{build_query, encode_dns_name};
-use toy_dns::{DnsHeader, IntoBytes, RecordType};
+use std::net::UdpSocket;
+
+use toy_dns::query::build_query;
+use toy_dns::types::RecordType;
 
 fn main() {
-    let header = DnsHeader {
-        id: 0x1314,
-        flags: 0,
-        num_questions: 1,
-        num_answers: 0,
-        num_authorities: 0,
-        num_additionals: 0,
-    };
-    let bytes = header.into_be_bytes();
-    println!("{bytes:X?}");
-    println!("{:02X?}", encode_dns_name("google.com"));
-    println!("{:02X?}", b"\x06google\x03com\x00");
-    let n: u16 = 1u16 << 8u16;
-    println!("{:?}", n.to_be_bytes());
+    let query = build_query("example.com", RecordType::A);
 
-    let query = build_query("www.example.com", RecordType::A);
-    println!("{:X?}", query);
+    let socket = UdpSocket::bind("0.0.0.0:0").unwrap();
+    socket
+        .send_to(query.as_slice(), "8.8.8.8:53")
+        .expect("failed to query DNS resolver");
+    let mut buf = [0u8; 1024];
+    let (size, _src) = socket
+        .recv_from(&mut buf)
+        .expect("failed to recieve response");
+    let response = &buf[..size];
 }
