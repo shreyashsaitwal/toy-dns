@@ -26,8 +26,8 @@ impl ToBytes for DnsQuestion {
     fn to_be_bytes(&self) -> Bytes {
         let mut buf = BytesMut::with_capacity(self.name.len() + 2 + 2);
         buf.extend_from_slice(&self.name);
-        buf.put_u16(self.r#type);
-        buf.put_u16(self.class);
+        buf.put_u16(self.r#type as u16);
+        buf.put_u16(self.class as u16);
         buf.freeze()
     }
 }
@@ -87,8 +87,8 @@ pub fn build_query(domain_name: &str, record_type: RecordType) -> Bytes {
     let name = encode_domain_name(domain_name);
     let question = DnsQuestion {
         name,
-        r#type: record_type as u16,
-        class: RecordClass::IN as u16,
+        r#type: record_type,
+        class: RecordClass::IN,
     };
     buf.extend_from_slice(&question.to_be_bytes());
 
@@ -142,8 +142,8 @@ mod tests {
     fn dns_question_into_be_bytes_works() {
         let question = DnsQuestion {
             name: Bytes::from_static(b"\x06google\x03com\x00"),
-            r#type: RecordType::A as u16,
-            class: RecordClass::IN as u16,
+            r#type: RecordType::A,
+            class: RecordClass::IN,
         };
         assert_eq!(
             question.to_be_bytes(),

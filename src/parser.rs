@@ -2,10 +2,46 @@ use std::io::Cursor;
 
 use bytes::{Buf, BufMut, Bytes, BytesMut};
 
-use crate::types::{DnsHeader, DnsPacket, DnsQuestion, DnsRecord};
+use crate::types::{DnsHeader, DnsPacket, DnsQuestion, DnsRecord, RecordClass, RecordType};
 
 pub trait FromBytesCursor {
     fn from_bytes_cursor(cursor: &mut Cursor<Bytes>) -> Self;
+}
+
+impl FromBytesCursor for RecordType {
+    fn from_bytes_cursor(cursor: &mut Cursor<Bytes>) -> Self {
+        match cursor.get_u16() {
+            1 => RecordType::A,
+            2 => RecordType::NS,
+            3 => RecordType::MD,
+            4 => RecordType::MF,
+            5 => RecordType::CNAME,
+            6 => RecordType::SOA,
+            7 => RecordType::MB,
+            8 => RecordType::MG,
+            9 => RecordType::MR,
+            10 => RecordType::NULL,
+            11 => RecordType::WKS,
+            12 => RecordType::PTR,
+            13 => RecordType::HINFO,
+            14 => RecordType::MINFO,
+            15 => RecordType::MX,
+            16 => RecordType::TXT,
+            n => panic!("invalid record type: {n}"),
+        }
+    }
+}
+
+impl FromBytesCursor for RecordClass {
+    fn from_bytes_cursor(cursor: &mut Cursor<Bytes>) -> Self {
+        match cursor.get_u16() {
+            1 => RecordClass::IN,
+            2 => RecordClass::CS,
+            3 => RecordClass::CH,
+            4 => RecordClass::HS,
+            n => panic!("invalid record class: {n}"),
+        }
+    }
 }
 
 impl FromBytesCursor for DnsHeader {
@@ -25,8 +61,8 @@ impl FromBytesCursor for DnsQuestion {
     fn from_bytes_cursor(cursor: &mut Cursor<Bytes>) -> Self {
         DnsQuestion {
             name: parse_domain_name(cursor),
-            r#type: cursor.get_u16(),
-            class: cursor.get_u16(),
+            r#type: RecordType::from_bytes_cursor(cursor),
+            class: RecordClass::from_bytes_cursor(cursor),
         }
     }
 }
@@ -35,8 +71,8 @@ impl FromBytesCursor for DnsRecord {
     fn from_bytes_cursor(cursor: &mut Cursor<Bytes>) -> Self {
         let mut record = DnsRecord {
             name: parse_domain_name(cursor),
-            r#type: cursor.get_u16(),
-            class: cursor.get_u16(),
+            r#type: RecordType::from_bytes_cursor(cursor),
+            class: RecordClass::from_bytes_cursor(cursor),
             ttl: cursor.get_u32(),
             data: Bytes::new(),
         };

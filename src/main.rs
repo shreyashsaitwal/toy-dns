@@ -7,7 +7,7 @@ use toy_dns::query;
 use toy_dns::types::{DnsPacket, RecordClass, RecordType};
 
 fn main() {
-    let query = query::build_query("kodular.com", RecordType::A);
+    let query = query::build_query("github.com", RecordType::A);
 
     let socket = UdpSocket::bind("0.0.0.0:0").unwrap();
     socket
@@ -25,7 +25,7 @@ fn main() {
     println!("{:#?}", packet);
 
     for ans in packet.answers {
-        if ans.class == RecordClass::IN as u16 {
+        if let RecordClass::IN = ans.class {
             let ip = Ipv4Addr::from_octets([ans.data[0], ans.data[1], ans.data[2], ans.data[3]]);
             println!("{ip}");
         }

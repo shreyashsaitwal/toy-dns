@@ -13,15 +13,15 @@ pub struct DnsHeader {
 #[derive(Debug)]
 pub struct DnsQuestion {
     pub name: Bytes,
-    pub r#type: u16,
-    pub class: u16,
+    pub r#type: RecordType,
+    pub class: RecordClass,
 }
 
 #[derive(Debug)]
 pub struct DnsRecord {
     pub name: Bytes,
-    pub r#type: u16,
-    pub class: u16,
+    pub r#type: RecordType,
+    pub class: RecordClass,
     pub ttl: u32,
     pub data: Bytes,
 }
@@ -36,6 +36,7 @@ pub struct DnsPacket {
 }
 
 /// https://datatracker.ietf.org/doc/html/rfc1035#section-3.2.2
+#[derive(Debug, Clone, Copy)]
 pub enum RecordType {
     A = 1,      // a host address
     NS = 2,     // an authoritative name server
@@ -56,6 +57,7 @@ pub enum RecordType {
 }
 
 /// https://datatracker.ietf.org/doc/html/rfc1035#section-3.2.4
+#[derive(Debug, Clone, Copy)]
 pub enum RecordClass {
     IN = 1, // the Internet
     CS = 2, // the CSNET class (Obsolete - used only for examples in some obsolete RFCs)
