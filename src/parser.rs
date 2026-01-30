@@ -4,44 +4,44 @@ use bytes::{Buf, BufMut, Bytes, BytesMut};
 
 use crate::types::{DnsHeader, DnsPacket, DnsQuestion, DnsRecord, RecordClass, RecordType};
 
+impl From<u16> for RecordType {
+    fn from(value: u16) -> Self {
+        match value {
+            1 => Self::A,
+            2 => Self::NS,
+            3 => Self::MD,
+            4 => Self::MF,
+            5 => Self::CNAME,
+            6 => Self::SOA,
+            7 => Self::MB,
+            8 => Self::MG,
+            9 => Self::MR,
+            10 => Self::NULL,
+            11 => Self::WKS,
+            12 => Self::PTR,
+            13 => Self::HINFO,
+            14 => Self::MINFO,
+            15 => Self::MX,
+            16 => Self::TXT,
+            n => Self::Unknown(n),
+        }
+    }
+}
+
+impl From<u16> for RecordClass {
+    fn from(value: u16) -> Self {
+        match value {
+            1 => Self::IN,
+            2 => Self::CS,
+            3 => Self::CH,
+            4 => Self::HS,
+            n => Self::Unknown(n),
+        }
+    }
+}
+
 pub trait FromBytesCursor {
     fn from_bytes_cursor(cursor: &mut Cursor<Bytes>) -> Self;
-}
-
-impl FromBytesCursor for RecordType {
-    fn from_bytes_cursor(cursor: &mut Cursor<Bytes>) -> Self {
-        match cursor.get_u16() {
-            1 => RecordType::A,
-            2 => RecordType::NS,
-            3 => RecordType::MD,
-            4 => RecordType::MF,
-            5 => RecordType::CNAME,
-            6 => RecordType::SOA,
-            7 => RecordType::MB,
-            8 => RecordType::MG,
-            9 => RecordType::MR,
-            10 => RecordType::NULL,
-            11 => RecordType::WKS,
-            12 => RecordType::PTR,
-            13 => RecordType::HINFO,
-            14 => RecordType::MINFO,
-            15 => RecordType::MX,
-            16 => RecordType::TXT,
-            n => panic!("invalid record type: {n}"),
-        }
-    }
-}
-
-impl FromBytesCursor for RecordClass {
-    fn from_bytes_cursor(cursor: &mut Cursor<Bytes>) -> Self {
-        match cursor.get_u16() {
-            1 => RecordClass::IN,
-            2 => RecordClass::CS,
-            3 => RecordClass::CH,
-            4 => RecordClass::HS,
-            n => panic!("invalid record class: {n}"),
-        }
-    }
 }
 
 impl FromBytesCursor for DnsHeader {
@@ -61,8 +61,8 @@ impl FromBytesCursor for DnsQuestion {
     fn from_bytes_cursor(cursor: &mut Cursor<Bytes>) -> Self {
         DnsQuestion {
             name: parse_domain_name(cursor),
-            r#type: RecordType::from_bytes_cursor(cursor),
-            class: RecordClass::from_bytes_cursor(cursor),
+            r#type: RecordType::from(cursor.get_u16()),
+            class: RecordClass::from(cursor.get_u16()),
         }
     }
 }
@@ -71,8 +71,8 @@ impl FromBytesCursor for DnsRecord {
     fn from_bytes_cursor(cursor: &mut Cursor<Bytes>) -> Self {
         let mut record = DnsRecord {
             name: parse_domain_name(cursor),
-            r#type: RecordType::from_bytes_cursor(cursor),
-            class: RecordClass::from_bytes_cursor(cursor),
+            r#type: RecordType::from(cursor.get_u16()),
+            class: RecordClass::from(cursor.get_u16()),
             ttl: cursor.get_u32(),
             data: Bytes::new(),
         };
@@ -126,8 +126,8 @@ fn parse_domain_name(cursor: &mut Cursor<Bytes>) -> Bytes {
             break;
         }
 
-        // Dots aren't stored in the DNS wire format (see `encode_dns_name`), so,
-        // we add them back.
+        // Dots aren't stored in the DNS wire format (see `query::encode_dns_name`),
+        //  so, we add them back.
         if !parts.is_empty() {
             parts.put_u8(b'.');
         }
