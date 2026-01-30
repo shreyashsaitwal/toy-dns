@@ -1,6 +1,6 @@
-use std::{io::{Cursor, Read, Seek, SeekFrom}, vec};
+use std::io::Cursor;
 
-use bytes::{Buf, Bytes};
+use bytes::{Buf, BufMut, Bytes, BytesMut};
 
 use crate::types::{DnsHeader, DnsQuestion, DnsRecord};
 
@@ -33,68 +33,50 @@ impl FromBytesCursor for DnsQuestion {
 
 impl FromBytesCursor for DnsRecord {
     fn from_bytes_cursor(cursor: &mut Cursor<Bytes>) -> Self {
-        let name = decode_compressed_name(cursor).join(".");
         let mut record = DnsRecord {
-            name,
-            type_: cursor.get_u16(),
+            name: decode_name(cursor),
+            r#type: cursor.get_u16(),
             class: cursor.get_u16(),
             ttl: cursor.get_u32(),
-            data: Vec::new(),
+            data: Bytes::new(),
         };
-        let data_len = cursor.get_u16();
-        record.data = vec![0u8; data_len as usize];
-        cursor
-            .read_exact(&mut record.data)
-            .expect("failed to read the record data");
+        let data_len = cursor.get_u16() as usize;
+        record.data = cursor.copy_to_bytes(data_len);
         record
     }
 }
 
-fn decode_name(cursor: &mut Cursor<Bytes>) -> Vec<u8> {
-    let mut name = Vec::new();
-    let mut next = cursor.get_u8();
-    while next != 0 {
-        let len = next;
-        let mut buf: Vec<u8> = vec![0u8; len as usize];
-        cursor
-            .read_exact(buf.as_mut_slice())
-            .expect("failed to read part from cursor");
-        name.append(&mut buf);
-        next = cursor.get_u8();
-    }
-    name
-}
+fn decode_name(cursor: &mut Cursor<Bytes>) -> Bytes {
+    let mut parts = BytesMut::new();
 
-fn decode_compressed_name(cursor: &mut Cursor<Bytes>) -> Vec<String> {
-    let mut parts = Vec::new();
-
-    let mut next = cursor.get_u8();
-    while next != 0 {
-        let len = next;
-
-        // If the first 2 bytes of the length start with 11, then the part
-        // is compressed. To read it, we first need to uncompress it.
-        if len & 0b1100_0000 == 0b1100_0000 {
-            let next = cursor.get_u8();
-            let pointer_bytes = u16::from_be_bytes([len & 0b0011_1111, next]);
-            let curr = cursor.position();
-            cursor
-                .seek(SeekFrom::Start(pointer_bytes as u64))
-                .expect("failed to seek to position");
-            let mut result = decode_compressed_name(cursor);
-            cursor.set_position(curr);
-            parts.append(&mut result);
+    loop {
+        let len = cursor.get_u8();
+        if len == 0 {
             break;
-        } else {
-            let mut buf: Vec<u8> = vec![0u8; len as usize];
-            cursor
-                .read_exact(buf.as_mut_slice())
-                .expect("failed to read part from cursor");
-            parts.push(String::from_utf8_lossy(buf.as_slice()).to_string());
         }
 
-        next = cursor.get_u8();
+        if !parts.is_empty() {
+            parts.put_u8(b'.');
+        }
+
+        // If the first 2 bytes of the length are 0b11, then the part is
+        // compressed. To read it, we first need to uncompress it.
+        if len & 0b1100_0000 == 0b1100_0000 {
+            let next = cursor.get_u8();
+            let pointer = u16::from_be_bytes([len & 0b0011_1111, next]);
+            let curr_pos = cursor.position();
+
+            cursor.set_position(pointer as u64);
+            let result = decode_name(cursor);
+            parts.extend_from_slice(&result);
+
+            cursor.set_position(curr_pos);
+            break;
+        }
+
+        assert!(len <= 63, "DNS label too long (>63)");
+        parts.put(cursor.copy_to_bytes(len as usize));
     }
 
-    parts
+    parts.freeze()
 }

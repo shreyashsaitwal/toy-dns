@@ -11,7 +11,7 @@ fn main() {
 
     let socket = UdpSocket::bind("0.0.0.0:0").unwrap();
     socket
-        .send_to(query.as_slice(), "8.8.8.8:53")
+        .send_to(&query, "8.8.8.8:53")
         .expect("failed to query DNS resolver");
     let mut buf = [0u8; 1024];
     let (size, _src) = socket
@@ -29,6 +29,5 @@ fn main() {
 
     let record = DnsRecord::from_bytes_cursor(&mut response_cursor);
     println!("{:?}", record);
-    // println!("{:?}", String::from_utf8_lossy(record.data.as_slice()));
     println!("{:?}", record.name);
 }

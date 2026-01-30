@@ -1,3 +1,5 @@
+use bytes::Bytes;
+
 #[derive(Debug)]
 pub struct DnsHeader {
     pub id: u16,
@@ -10,18 +12,18 @@ pub struct DnsHeader {
 
 #[derive(Debug)]
 pub struct DnsQuestion {
-    pub name: Vec<u8>,
+    pub name: Bytes,
     pub r#type: u16,
     pub class: u16,
 }
 
 #[derive(Debug)]
 pub struct DnsRecord {
-    pub name: String,
-    pub type_: u16,
+    pub name: Bytes,
+    pub r#type: u16,
     pub class: u16,
     pub ttl: u32,
-    pub data: Vec<u8>,
+    pub data: Bytes,
 }
 
 /// https://datatracker.ietf.org/doc/html/rfc1035#section-3.2.2
