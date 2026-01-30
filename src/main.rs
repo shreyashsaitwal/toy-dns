@@ -1,13 +1,13 @@
 use std::io::Cursor;
-use std::net::UdpSocket;
+use std::net::{Ipv4Addr, UdpSocket};
 
 use bytes::Bytes;
 use toy_dns::parser::FromBytesCursor;
-use toy_dns::query::build_query;
-use toy_dns::types::{DnsHeader, DnsQuestion, DnsRecord, RecordType};
+use toy_dns::query;
+use toy_dns::types::{DnsPacket, RecordClass, RecordType};
 
 fn main() {
-    let query = build_query("example.com", RecordType::A);
+    let query = query::build_query("kodular.com", RecordType::A);
 
     let socket = UdpSocket::bind("0.0.0.0:0").unwrap();
     socket
@@ -21,13 +21,13 @@ fn main() {
     let response = Bytes::copy_from_slice(&buf[..size]);
     let mut response_cursor = Cursor::new(response);
 
-    let header = DnsHeader::from_bytes_cursor(&mut response_cursor);
-    println!("{:?}", header);
+    let packet = DnsPacket::from_bytes_cursor(&mut response_cursor);
+    println!("{:#?}", packet);
 
-    let question = DnsQuestion::from_bytes_cursor(&mut response_cursor);
-    println!("{:?}", question);
-
-    let record = DnsRecord::from_bytes_cursor(&mut response_cursor);
-    println!("{:?}", record);
-    println!("{:?}", record.name);
+    for ans in packet.answers {
+        if ans.class == RecordClass::IN as u16 {
+            let ip = Ipv4Addr::from_octets([ans.data[0], ans.data[1], ans.data[2], ans.data[3]]);
+            println!("{ip}");
+        }
+    }
 }

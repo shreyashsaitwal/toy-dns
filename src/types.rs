@@ -26,6 +26,15 @@ pub struct DnsRecord {
     pub data: Bytes,
 }
 
+#[derive(Debug)]
+pub struct DnsPacket {
+    pub header: DnsHeader,
+    pub questions: Vec<DnsQuestion>,
+    pub answers: Vec<DnsRecord>,
+    pub authorities: Vec<DnsRecord>,
+    pub additionals: Vec<DnsRecord>,
+}
+
 /// https://datatracker.ietf.org/doc/html/rfc1035#section-3.2.2
 pub enum RecordType {
     A = 1,      // a host address

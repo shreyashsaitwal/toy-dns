@@ -39,7 +39,7 @@ impl ToBytes for DnsQuestion {
 ///
 /// For instance, "google.com" encodes into b"\x06google\x03com\x00", i.e.,
 /// [0x06, 0x67, 0x6F, 0x6F, 0x67, 0x6C, 0x65, 0x03, 0x63, 0x6F, 0x6D, 0x00]
-pub fn encode_dns_name(domain_name: &str) -> Bytes {
+fn encode_domain_name(domain_name: &str) -> Bytes {
     assert!(domain_name.is_ascii());
 
     // +1 for length bytes, which are num(dots) + 1
@@ -84,7 +84,7 @@ pub fn build_query(domain_name: &str, record_type: RecordType) -> Bytes {
     };
     buf.extend_from_slice(&header.to_be_bytes());
 
-    let name = encode_dns_name(domain_name);
+    let name = encode_domain_name(domain_name);
     let question = DnsQuestion {
         name,
         r#type: record_type as u16,
@@ -99,25 +99,25 @@ pub fn build_query(domain_name: &str, record_type: RecordType) -> Bytes {
 mod tests {
     use bytes::Bytes;
 
-    use crate::query::{ToBytes, encode_dns_name};
+    use crate::query::{ToBytes, encode_domain_name};
     use crate::types::{DnsHeader, DnsQuestion, RecordClass, RecordType};
 
     #[test]
     fn dns_name_encoding_works() {
         assert_eq!(
-            encode_dns_name("rust-lang.org"),
+            encode_domain_name("rust-lang.org"),
             Bytes::from_static(b"\x09rust-lang\x03org\x00")
         );
         assert_eq!(
-            encode_dns_name("example.com"),
+            encode_domain_name("example.com"),
             Bytes::from_static(b"\x07example\x03com\x00")
         );
         assert_eq!(
-            encode_dns_name("google.com"),
+            encode_domain_name("google.com"),
             Bytes::from_static(b"\x06google\x03com\x00")
         );
         assert_eq!(
-            encode_dns_name("amazon.in"),
+            encode_domain_name("amazon.in"),
             Bytes::from_static(b"\x06amazon\x02in\x00")
         );
     }
