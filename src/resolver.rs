@@ -13,13 +13,13 @@ use crate::{
 
 pub fn resolve(domain_name: &str, record_type: RecordType) -> Option<Ipv4Addr> {
     let mut nameserver = "198.41.0.4".to_string();
-    loop {
+    'resolve_loop: loop {
         println!("Querying {} for {}", nameserver, domain_name);
 
         let mut response = send_query(&nameserver, domain_name, record_type);
         let packet = DnsPacket::from_bytes_cursor(&mut response);
 
-        if let Some(ip) = get_ip(&packet.answers) {
+        if let Some(ip) = get_data(&packet.answers, RecordType::A) {
             let octets: [u8; 4] = ip[..4]
                 .try_into()
                 .expect("RecordType::A must contain exactly 4 bytes");
@@ -27,16 +27,34 @@ pub fn resolve(domain_name: &str, record_type: RecordType) -> Option<Ipv4Addr> {
             return Some(ip);
         }
 
-        if let Some(ns_ip) = get_ip(&packet.additionals) {
-            let octets: [u8; 4] = ns_ip[..4]
-                .try_into()
-                .expect("RecordType::A must contain exactly 4 bytes");
-            let ip = Ipv4Addr::from_octets(octets);
-            nameserver = ip.to_string();
-            continue;
+        if let Some(cname) = get_data(&packet.answers, RecordType::CNAME) {
+            let domain = String::from_utf8(cname.to_vec()).expect("failed to decode cname domain");
+            return resolve(&domain, record_type);
         }
 
-        if let Some(ns) = get_ns(&packet.authorities) {
+        for rec in packet
+            .authorities
+            .iter()
+            .filter(|rec| rec.r#type == RecordType::NS)
+        {
+            let ns_domain = &rec.data;
+            let glue_ip = packet
+                .additionals
+                .iter()
+                .find(|a| a.name == ns_domain && a.r#type == RecordType::A)
+                .map(|a| &a.data);
+
+            if let Some(ip) = glue_ip {
+                let octets: [u8; 4] = ip[..4]
+                    .try_into()
+                    .expect("RecordType::A must contain exactly 4 bytes");
+                let ip = Ipv4Addr::from_octets(octets);
+                nameserver = ip.to_string();
+                continue 'resolve_loop;
+            }
+        }
+
+        if let Some(ns) = get_data(&packet.authorities, RecordType::NS) {
             let domain =
                 String::from_utf8(ns.to_vec()).expect("failed to decode nameserver domain");
             if let Some(ip) = resolve(&domain, RecordType::A) {
@@ -49,17 +67,10 @@ pub fn resolve(domain_name: &str, record_type: RecordType) -> Option<Ipv4Addr> {
     }
 }
 
-fn get_ip(records: &Vec<DnsRecord>) -> Option<Bytes> {
+fn get_data(records: &Vec<DnsRecord>, record_type: RecordType) -> Option<Bytes> {
     records
         .iter()
-        .find(|rec| matches!(rec.r#type, RecordType::A))
-        .map(|rec| rec.data.clone())
-}
-
-fn get_ns(records: &Vec<DnsRecord>) -> Option<Bytes> {
-    records
-        .iter()
-        .find(|rec| matches!(rec.r#type, RecordType::NS))
+        .find(|rec| rec.r#type.eq(&record_type))
         .map(|rec| rec.data.clone())
 }
 

@@ -40,12 +40,17 @@ impl FromBytesCursor for DnsRecord {
             ttl: cursor.get_u32(),
             data: Bytes::new(),
         };
-
-        let data_len = cursor.get_u16() as usize;
-        if let RecordType::NS = record.r#type {
-            record.data = parse_domain_name(cursor);
-        } else {
-            record.data = cursor.copy_to_bytes(data_len);
+        
+        match record.r#type {
+            RecordType::NS | RecordType::CNAME => {
+                // Consume the RDLENGTH
+                let _data_len = cursor.get_u16() as usize;
+                record.data = parse_domain_name(cursor);
+            }
+            _ => {
+                let data_len = cursor.get_u16() as usize;
+                record.data = cursor.copy_to_bytes(data_len);
+            }
         }
 
         record
@@ -138,4 +143,24 @@ fn parse_domain_name(cursor: &mut Cursor<Bytes>) -> Bytes {
     }
 
     parts.freeze()
+}
+
+#[cfg(test)] 
+mod tests {
+    use std::io::Cursor;
+
+    use bytes::Bytes;
+
+    use crate::parser::parse_domain_name;
+
+
+    #[test]
+    fn parse_domain_name_works() {
+        let bytes = Bytes::from_static(b"\tstar-mini\x04c10r\xc0\x10");
+        dbg!(&bytes);
+        let mut cursor = Cursor::new(bytes);
+        let domain = parse_domain_name(&mut cursor);
+        dbg!(&domain);
+        assert_eq!(domain, Bytes::from_static(b"star-mini.c10r.facebook.com"));
+    }
 }

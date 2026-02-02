@@ -37,7 +37,7 @@ pub struct DnsPacket {
 }
 
 /// https://datatracker.ietf.org/doc/html/rfc1035#section-3.2.2
-#[derive(Debug, Clone, Copy, FromPrimitive, IntoPrimitive)]
+#[derive(Debug, Clone, Copy, FromPrimitive, IntoPrimitive, PartialEq)]
 #[repr(u16)]
 pub enum RecordType {
     A     = 1,   // a host address
@@ -56,7 +56,7 @@ pub enum RecordType {
 }
 
 /// https://datatracker.ietf.org/doc/html/rfc1035#section-3.2.4
-#[derive(Debug, Clone, Copy, FromPrimitive, IntoPrimitive)]
+#[derive(Debug, Clone, Copy, FromPrimitive, IntoPrimitive, PartialEq)]
 #[repr(u16)]
 pub enum RecordClass {
     IN = 1, // the Internet
