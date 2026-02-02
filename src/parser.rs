@@ -1,4 +1,4 @@
-use std::io::Cursor;
+use std::{io::{Cursor, Read}, net::Ipv4Addr};
 
 use bytes::{Buf, BufMut, Bytes, BytesMut};
 
@@ -77,7 +77,11 @@ impl FromBytesCursor for DnsRecord {
             data: Bytes::new(),
         };
         let data_len = cursor.get_u16() as usize;
-        record.data = cursor.copy_to_bytes(data_len);
+        if let RecordType::NS = record.r#type {
+            record.data = parse_domain_name(cursor);
+        } else {
+            record.data = cursor.copy_to_bytes(data_len);
+        }
         record
     }
 }
@@ -127,7 +131,7 @@ fn parse_domain_name(cursor: &mut Cursor<Bytes>) -> Bytes {
         }
 
         // Dots aren't stored in the DNS wire format (see `query::encode_dns_name`),
-        //  so, we add them back.
+        // so, we add them back.
         if !parts.is_empty() {
             parts.put_u8(b'.');
         }

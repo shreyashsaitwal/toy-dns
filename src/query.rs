@@ -103,7 +103,7 @@ pub fn build_query(domain_name: &str, record_type: RecordType) -> Bytes {
     //
     // By left shifting 1 by 8, we get a binary number that has 1 at its 9th
     // position from the right and 0 everywhere else.
-    const RECURSION_DESIRED: u16 = 1u16 << 8; // equivalent of 0b1_0000_0000
+    // const RECURSION_DESIRED: u16 = 1u16 << 8; // equivalent of 0b1_0000_0000
 
     // +2 because `encode_dns_name` results in 2 extra bytes
     let mut buf =
@@ -112,7 +112,7 @@ pub fn build_query(domain_name: &str, record_type: RecordType) -> Bytes {
     let id = rand::random_range(0..u16::MAX);
     let header = DnsHeader {
         id,
-        flags: RECURSION_DESIRED,
+        flags: 0,
         num_questions: 1,
         num_answers: 0,
         num_authorities: 0,
