@@ -1,4 +1,5 @@
 use bytes::Bytes;
+use num_enum::{FromPrimitive, IntoPrimitive};
 
 #[derive(Debug)]
 pub struct DnsHeader {
@@ -36,33 +37,32 @@ pub struct DnsPacket {
 }
 
 /// https://datatracker.ietf.org/doc/html/rfc1035#section-3.2.2
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, FromPrimitive, IntoPrimitive)]
+#[repr(u16)]
 pub enum RecordType {
-    A,     // a host address
-    NS,    // an authoritative name server
-    MD,    // a mail destination (Obsolete - use MX)
-    MF,    // a mail forwarder (Obsolete - use MX)
-    CNAME, // the canonical name for an alias
-    SOA,   // marks the start of a zone of authority
-    MB,    // a mailbox domain name (EXPERIMENTAL)
-    MG,    // a mail group member (EXPERIMENTAL)
-    MR,    // a mail rename domain name (EXPERIMENTAL)
-    NULL,  // a null RR (EXPERIMENTAL)
-    WKS,   // a well known service description
-    PTR,   // a domain name pointer
-    HINFO, // host information
-    MINFO, // mailbox or mail list information
-    MX,    // mail exchange
-    TXT,   // text strings
+    A     = 1,   // a host address
+    NS    = 2,   // an authoritative name server
+    CNAME = 5,   // the canonical name for an alias
+    SOA   = 6,   // marks the start of a zone of authority
+    PTR   = 12,  // a domain name pointer
+    MX    = 15,  // mail exchange
+    TXT   = 16,  // text strings
+    AAAA  = 28,  // IPv6 address
+    SRV   = 33,  // Service locator
+    CAA   = 257, // Certification Authority Authorization
+    ANY   = 255, // All records (also called *)
+    #[num_enum(catch_all)]
     Unknown(u16),
 }
 
 /// https://datatracker.ietf.org/doc/html/rfc1035#section-3.2.4
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, FromPrimitive, IntoPrimitive)]
+#[repr(u16)]
 pub enum RecordClass {
-    IN, // the Internet
-    CS, // the CSNET class (Obsolete - used only for examples in some obsolete RFCs)
-    CH, // the CHAOS class
-    HS, // Hesiod [Dyer 87]
+    IN = 1, // the Internet
+    CS = 2, // the CSNET class (Obsolete - used only for examples in some obsolete RFCs)
+    CH = 3, // the CHAOS class
+    HS = 4, // Hesiod [Dyer 87]
+    #[num_enum(catch_all)]
     Unknown(u16),
 }

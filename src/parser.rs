@@ -1,44 +1,8 @@
-use std::{io::{Cursor, Read}, net::Ipv4Addr};
+use std::io::Cursor;
 
 use bytes::{Buf, BufMut, Bytes, BytesMut};
 
 use crate::types::{DnsHeader, DnsPacket, DnsQuestion, DnsRecord, RecordClass, RecordType};
-
-impl From<u16> for RecordType {
-    fn from(value: u16) -> Self {
-        match value {
-            1 => Self::A,
-            2 => Self::NS,
-            3 => Self::MD,
-            4 => Self::MF,
-            5 => Self::CNAME,
-            6 => Self::SOA,
-            7 => Self::MB,
-            8 => Self::MG,
-            9 => Self::MR,
-            10 => Self::NULL,
-            11 => Self::WKS,
-            12 => Self::PTR,
-            13 => Self::HINFO,
-            14 => Self::MINFO,
-            15 => Self::MX,
-            16 => Self::TXT,
-            n => Self::Unknown(n),
-        }
-    }
-}
-
-impl From<u16> for RecordClass {
-    fn from(value: u16) -> Self {
-        match value {
-            1 => Self::IN,
-            2 => Self::CS,
-            3 => Self::CH,
-            4 => Self::HS,
-            n => Self::Unknown(n),
-        }
-    }
-}
 
 pub trait FromBytesCursor {
     fn from_bytes_cursor(cursor: &mut Cursor<Bytes>) -> Self;
@@ -76,12 +40,14 @@ impl FromBytesCursor for DnsRecord {
             ttl: cursor.get_u32(),
             data: Bytes::new(),
         };
+
         let data_len = cursor.get_u16() as usize;
         if let RecordType::NS = record.r#type {
             record.data = parse_domain_name(cursor);
         } else {
             record.data = cursor.copy_to_bytes(data_len);
         }
+
         record
     }
 }

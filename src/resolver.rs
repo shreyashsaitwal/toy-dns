@@ -15,49 +15,52 @@ pub fn resolve(domain_name: &str, record_type: RecordType) -> Option<Ipv4Addr> {
     let mut nameserver = "198.41.0.4".to_string();
     loop {
         println!("Querying {} for {}", nameserver, domain_name);
+
         let mut response = send_query(&nameserver, domain_name, record_type);
         let packet = DnsPacket::from_bytes_cursor(&mut response);
+
         if let Some(ip) = get_ip(&packet.answers) {
             let octets: [u8; 4] = ip[..4]
                 .try_into()
-                .expect("a record must contain exactly 4 bits");
+                .expect("RecordType::A must contain exactly 4 bytes");
             let ip = Ipv4Addr::from_octets(octets);
             return Some(ip);
-        } else if let Some(ns_ip) = get_ip(&packet.additionals) {
+        }
+
+        if let Some(ns_ip) = get_ip(&packet.additionals) {
             let octets: [u8; 4] = ns_ip[..4]
                 .try_into()
-                .expect("a record must contain exactly 4 bits");
+                .expect("RecordType::A must contain exactly 4 bytes");
             let ip = Ipv4Addr::from_octets(octets);
             nameserver = ip.to_string();
-        } else if let Some(ns) = get_ns(&packet.authorities) {
-            let domain = String::from_utf8(ns.to_vec()).expect("failed to decode namesever domain");
-            if let Some(ip) = resolve(&domain, record_type) {
-                nameserver = ip.to_string();
-            } else {
-                return None;
-            }
-        } else {
-            return None;
+            continue;
         }
+
+        if let Some(ns) = get_ns(&packet.authorities) {
+            let domain =
+                String::from_utf8(ns.to_vec()).expect("failed to decode nameserver domain");
+            if let Some(ip) = resolve(&domain, RecordType::A) {
+                nameserver = ip.to_string();
+                continue;
+            }
+        }
+
+        return None;
     }
 }
 
 fn get_ip(records: &Vec<DnsRecord>) -> Option<Bytes> {
-    for rec in records {
-        if let RecordType::A = rec.r#type {
-            return Some(rec.data.clone());
-        }
-    }
-    None
+    records
+        .iter()
+        .find(|rec| matches!(rec.r#type, RecordType::A))
+        .map(|rec| rec.data.clone())
 }
 
 fn get_ns(records: &Vec<DnsRecord>) -> Option<Bytes> {
-    for rec in records {
-        if let RecordType::NS = rec.r#type {
-            return Some(rec.data.clone());
-        }
-    }
-    None
+    records
+        .iter()
+        .find(|rec| matches!(rec.r#type, RecordType::NS))
+        .map(|rec| rec.data.clone())
 }
 
 fn send_query(ip_addr: &str, domain: &str, record_type: RecordType) -> Cursor<Bytes> {
@@ -67,6 +70,7 @@ fn send_query(ip_addr: &str, domain: &str, record_type: RecordType) -> Cursor<By
     socket
         .send_to(&query, format!("{ip_addr}:53"))
         .expect("failed to query DNS resolver");
+
     let mut buf = [0u8; 1024];
     let (size, _src) = socket
         .recv_from(&mut buf)

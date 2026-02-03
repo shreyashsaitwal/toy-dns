@@ -4,42 +4,6 @@ use bytes::{BufMut, Bytes, BytesMut};
 
 use crate::types::{DnsHeader, DnsQuestion, RecordClass, RecordType};
 
-impl From<RecordType> for u16 {
-    fn from(val: RecordType) -> Self {
-        match val {
-            RecordType::A => 1,
-            RecordType::NS => 2,
-            RecordType::MD => 3,
-            RecordType::MF => 4,
-            RecordType::CNAME => 5,
-            RecordType::SOA => 6,
-            RecordType::MB => 7,
-            RecordType::MG => 8,
-            RecordType::MR => 9,
-            RecordType::NULL => 10,
-            RecordType::WKS => 11,
-            RecordType::PTR => 12,
-            RecordType::HINFO => 13,
-            RecordType::MINFO => 14,
-            RecordType::MX => 15,
-            RecordType::TXT => 16,
-            RecordType::Unknown(n) => n,
-        }
-    }
-}
-
-impl From<RecordClass> for u16 {
-    fn from(val: RecordClass) -> Self {
-        match val {
-            RecordClass::IN => 1,
-            RecordClass::CS => 2,
-            RecordClass::CH => 3,
-            RecordClass::HS => 4,
-            RecordClass::Unknown(n) => n,
-        }
-    }
-}
-
 pub trait ToBytes {
     /// Returns the big-endian byte representation of the implementor.
     fn to_be_bytes(&self) -> Bytes;
@@ -135,7 +99,7 @@ pub fn build_query(domain_name: &str, record_type: RecordType) -> Bytes {
 mod tests {
     use bytes::Bytes;
 
-    use crate::query::{ToBytes, encode_domain_name};
+    use crate::query::{encode_domain_name, ToBytes};
     use crate::types::{DnsHeader, DnsQuestion, RecordClass, RecordType};
 
     #[test]
